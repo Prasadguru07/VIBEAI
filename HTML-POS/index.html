@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Restaurant POS | Kitchen Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    body { margin: 0; background: #0a0a0a; color: #fff; font-family: sans-serif; height: 100vh; display: flex; flex-direction: column; }
+    header { padding: 16px 24px; border-bottom: 1px solid #222; display: flex; justify-content: space-between; align-items: center; background: #111; }
+    h1 { margin: 0; font-size: 30px; color: #f97316; }
+    main { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 16px; overflow: hidden; }
+    .column { background: #121212; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; border: 1px solid #222; }
+    .column h2 { font-size: 13px; margin: 0; padding: 10px; border-radius: 8px; background: #1f1f1f; text-align: center; color: #aaa; text-transform: uppercase; }
+    .card { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; transition: all 0.3s ease; }
+    .badge { font-size: 10px; padding: 4px 10px; border-radius: 999px; background: #2563eb; font-weight: bold; width: fit-content; }
+    button { margin-top: 8px; padding: 10px; border-radius: 8px; border: none; background: #f97316; color: white; font-weight: 700; cursor: pointer; }
+    button:hover { background: #ea580c; }
+    small { color: #888; }
+    .food-items { font-weight: bold; color: #eee; }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h1>Taste buds cafe</h1>
+    <small>Live Kitchen Dashboard (UI-Logic Mode)</small>
+  </div>
+  <div id="clock" style="font-family: monospace; font-size: 18px; color: #f97316;"></div>
+</header>
+
+<main>
+  <div class="column" id="New"><h2>New</h2></div>
+  <div class="column" id="Confirmed"><h2>Confirmed</h2></div>
+  <div class="column" id="Preparing"><h2>Preparing</h2></div>
+  <div class="column" id="Ready"><h2>Ready</h2></div>
+</main>
+
+<script>
+  /* ---------------- CONFIGURATION ---------------- */
+  const PROJECT_URL = 'https://yqaparrpiirnkjcmchpr.supabase.co';
+  const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlxYXBhcnJwaWlybmtqY21jaHByIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczMjY0NTIsImV4cCI6MjA4MjkwMjQ1Mn0.EeeTgVoU52VrLxqMSbN7_wUr87ZeBHN6632_nlFs0tQ';
+
+  
+  const supabaseClient = supabase.createClient(PROJECT_URL, ANON_KEY);
+
+// LOCAL STORAGE FOR ORDERS
+  let localOrders = [];
+
+  // 2. CLOCK
+  setInterval(() => {
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+  }, 1000);
+
+  // 3. INITIAL LOAD FROM SUPABASE
+  async function fetchInitialData() {
+    try {
+      const { data, error } = await supabaseClient
+        .from('Restaurants_orders_data')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      
+      // Save data to our local variable
+      localOrders = data;
+      renderUI();
+    } catch (err) {
+      console.error("Initial load failed:", err);
+      alert("Could not load data. Check console.");
+    }
+  }
+
+  // 4. RENDER UI FROM LOCAL DATA
+  function renderUI() {
+    // Clear all columns
+    ['New','Confirmed','Preparing','Ready'].forEach(s => {
+      document.getElementById(s).innerHTML = `<h2>${s}</h2>`;
+    });
+
+    // Render each order from local memory
+    localOrders.forEach(order => {
+      // Format status to match column IDs (e.g. "new" -> "New")
+      const statusKey = order.status.charAt(0).toUpperCase() + order.status.slice(1).toLowerCase();
+      const column = document.getElementById(statusKey);
+      
+      if (column) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between;">
+            <strong>#${order.order_id}</strong>
+            <span class="badge">${order.order_type}</span>
+          </div>
+          <div class="food-items">${order.food_items}</div>
+          <small>Customer: ${order.customer_name}</small>
+        `;
+
+        if (statusKey !== 'Ready') {
+          const btn = document.createElement('button');
+          const next = getNextStatus(statusKey);
+          btn.textContent = `Move to ${next}`;
+          
+          // CLICK HANDLER: Change local data and re-render
+          btn.onclick = () => {
+            order.status = next; // Update the status in local memory
+            renderUI();          // Refresh the screen immediately
+          };
+          
+          card.appendChild(btn);
+        }
+        column.appendChild(card);
+      }
+    });
+  }
+
+  // 5. HELPER: DEFINE THE FLOW
+  function getNextStatus(current) {
+    const flow = { 
+        'New': 'Confirmed', 
+        'Confirmed': 'Preparing', 
+        'Preparing': 'Ready' 
+    };
+    return flow[current] || current;
+  }
+
+  // START
+  fetchInitialData();
+</script>
+</body>
+</html>
